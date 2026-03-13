@@ -55,13 +55,17 @@ class ConvSeq2SeqCorrector:
         self.max_length = max_length
         logger.debug('Loaded model: %s, spend: %.4f s.' % (model_dir, time.time() - t1))
 
-    def correct_batch(self, sentences: List[str], max_length: int = 128, silent: bool = True):
+    def correct_batch(self, sentences: List[str], max_length: int = 128, silent: bool = True,
+                        return_format: str = 'legacy'):
         """
         批量句子纠错
         :param: sentences, List[str]: 待纠错的句子
         :param: max_length, int: 句子最大长度
         :param: silent, bool: 是否打印日志
-        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
+            - legacy 格式: errors 为 [(error_word, correct_word, position), ...]
+            - standard 格式: errors 为 [{'type': 'replace'/'insert'/'delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         """
         input_sents = []
         sent_map = []
@@ -85,12 +89,19 @@ class ConvSeq2SeqCorrector:
         new_corrected_sentences = []
         corrected_details = []
         for idx, corrected_sent in enumerate(corrected_sentences):
-            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx])
+            new_corrected_sent, sub_details = get_errors(
+                corrected_sent, sentences[idx], return_format=return_format
+            )
             new_corrected_sentences.append(new_corrected_sent)
             corrected_details.append(sub_details)
         return [{'source': s, 'target': c, 'errors': e} for s, c, e in
                 zip(sentences, new_corrected_sentences, corrected_details)]
 
-    def correct(self, sentence: str):
-        """Correct a sentence with conv seq2seq model"""
-        return self.correct_batch([sentence])[0]
+    def correct(self, sentence: str, return_format: str = 'legacy'):
+        """
+        Correct a sentence with conv seq2seq model
+        :param sentence: str, input sentence
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
+        """
+        return self.correct_batch([sentence], return_format=return_format)[0]

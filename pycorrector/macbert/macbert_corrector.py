@@ -70,7 +70,8 @@ class MacBertCorrector:
             max_length: int = 128,
             batch_size: int = 32,
             threshold: float = 0.7,
-            silent: bool = True
+            silent: bool = True,
+            return_format: str = 'legacy'
     ):
         """
         Correct sentences with macbert4csc model
@@ -81,19 +82,27 @@ class MacBertCorrector:
             阈值越大（如 0.9），模型对预测的置信度要求越高，只有当模型非常确信某个字需要被纠正时才会执行替换，这会减少误纠正但可能会漏掉一些实际错误;
             阈值越小（如 0.5），模型对预测的置信度要求越低，更容易对文本进行修改，可能会纠正更多错误但也可能引入不必要的修改
         :param silent: bool, silent or not
-        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
+            - legacy 格式: errors 为 [(error_word, correct_word, position), ...]
+            - standard 格式: errors 为 [{'type': 'replace'/'insert'/'delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         """
         input_sents = []
         sent_map = []
+        sent_offsets = []  # 记录每个短句在原文中的偏移量
         for idx, sentence in enumerate(sentences):
             if len(sentence) > max_length:
                 # split long sentence into short ones
-                short_sentences = [i[0] for i in split_text_into_sentences_by_length(sentence, max_length)]
+                short_sentences_with_offsets = split_text_into_sentences_by_length(sentence, max_length)
+                short_sentences = [s[0] for s in short_sentences_with_offsets]
+                offsets = [s[1] for s in short_sentences_with_offsets]
                 input_sents.extend(short_sentences)
                 sent_map.extend([idx] * len(short_sentences))
+                sent_offsets.extend(offsets)
             else:
                 input_sents.append(sentence)
                 sent_map.append(idx)
+                sent_offsets.append(0)
 
         # predict all sentences
         sents = self._predict(
@@ -111,12 +120,19 @@ class MacBertCorrector:
         new_corrected_sentences = []
         corrected_details = []
         for idx, corrected_sent in enumerate(corrected_sentences):
-            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx])
+            new_corrected_sent, sub_details = get_errors(
+                corrected_sent, sentences[idx], return_format=return_format
+            )
             new_corrected_sentences.append(new_corrected_sent)
             corrected_details.append(sub_details)
         return [{'source': s, 'target': c, 'errors': e} for s, c, e in
                 zip(sentences, new_corrected_sentences, corrected_details)]
 
-    def correct(self, sentence: str, **kwargs):
-        """Correct a sentence with macbert4csc model"""
-        return self.correct_batch([sentence], **kwargs)[0]
+    def correct(self, sentence: str, return_format: str = 'legacy', **kwargs):
+        """
+        Correct a sentence with macbert4csc model
+        :param sentence: str, input sentence
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
+        """
+        return self.correct_batch([sentence], return_format=return_format, **kwargs)[0]
