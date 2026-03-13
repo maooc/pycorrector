@@ -12,6 +12,7 @@ from pycorrector.detector import Detector
 from pycorrector.detector import USER_DATA_DIR
 from pycorrector.en_spell_corrector import EnSpellCorrector
 from pycorrector.ernie_csc.ernie_csc_corrector import ErnieCscCorrector
+from pycorrector.hybrid_corrector import HybridCorrector
 from pycorrector.macbert.macbert_corrector import MacBertCorrector
 from pycorrector.proper_corrector import ProperCorrector
 from pycorrector.seq2seq.conv_seq2seq_corrector import ConvSeq2SeqCorrector
@@ -25,4 +26,4 @@ from pycorrector.utils.text_utils import (
     traditional2simplified,
     simplified2traditional,
 )
-from pycorrector.utils.error_utils import get_errors
+from pycorrector.utils.error_utils import get_errors, StandardError, standard_to_legacy, legacy_to_standard

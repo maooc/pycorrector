@@ -46,14 +46,17 @@ class T5Corrector:
                 corrected_sents.append(corrected_sent)
         return corrected_sents
 
-    def correct_batch(self, sentences: List[str], max_length: int = 128, batch_size: int = 32, silent: bool = True):
+    def correct_batch(self, sentences: List[str], max_length: int = 128, batch_size: int = 32, silent: bool = True, return_format: str = "legacy"):
         """
         批量句子纠错
         :param sentences: list[str], sentence list
         :param max_length: int, max length of each sentence
         :param batch_size: int, bz
         :param silent: bool, show log
-        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+            - legacy: errors 为 [(wrong, correct, position), ...]
+            - standard: errors 为字典列表 [{'type': ..., 'start': ..., ...}, ...]
+        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': errors}
         """
         input_sents = []
         sent_map = []
@@ -83,12 +86,12 @@ class T5Corrector:
         new_corrected_sentences = []
         corrected_details = []
         for idx, corrected_sent in enumerate(corrected_sentences):
-            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx])
+            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx], return_format=return_format)
             new_corrected_sentences.append(new_corrected_sent)
             corrected_details.append(sub_details)
         return [{'source': s, 'target': c, 'errors': e} for s, c, e in
                 zip(sentences, new_corrected_sentences, corrected_details)]
 
-    def correct(self, sentence: str, **kwargs):
+    def correct(self, sentence: str, return_format: str = "legacy", **kwargs):
         """Correct a sentence with t5 csc model"""
-        return self.correct_batch([sentence], **kwargs)[0]
+        return self.correct_batch([sentence], return_format=return_format, **kwargs)[0]
