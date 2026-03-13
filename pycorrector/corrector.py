@@ -15,6 +15,7 @@ from pycorrector.detector import Detector, ErrorType
 from pycorrector.utils.math_utils import edit_distance_word
 from pycorrector.utils.text_utils import is_chinese_string
 from pycorrector.utils.tokenizer import segment, split_text_into_sentences_by_symbol
+from pycorrector.utils.error_utils import legacy_to_standard
 
 pwd_path = os.path.abspath(os.path.dirname(__file__))
 
@@ -262,6 +263,7 @@ class Corrector(Detector):
             include_symbol: bool = True,
             num_fragment: int = 1,
             threshold: float = 57.0,
+            return_format: str = 'legacy',
             **kwargs
     ):
         """
@@ -275,8 +277,11 @@ class Corrector(Detector):
         :param include_symbol: bool, 是否包含标点符号
         :param num_fragment: 纠错候选集分段数, 1 / (num_fragment + 1)
         :param threshold: 语言模型纠错ppl阈值
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
         :param kwargs: ...
-        :return: {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :return: {'source': 'src', 'target': 'trg', 'errors': [...]}
+            - legacy 格式: errors 为 [(error_word, correct_word, position), ...]
+            - standard 格式: errors 为 [{'type': 'replace'/'insert'/'delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         """
         corrected_sentence = ''
         details = []
@@ -315,13 +320,21 @@ class Corrector(Detector):
                     details.append((cur_item, corrected_item, begin_idx))
             corrected_sentence += sent
         details = sorted(details, key=operator.itemgetter(2))
-        return {'source': sentence, 'target': corrected_sentence, 'errors': details}
+
+        # 根据 return_format 转换错误格式
+        if return_format == 'standard':
+            standard_errors = legacy_to_standard(details, sentence)
+            errors = [e.to_dict() for e in standard_errors]
+        else:
+            errors = details
+
+        return {'source': sentence, 'target': corrected_sentence, 'errors': errors}
 
     def correct_batch(self, sentences: List[str], **kwargs):
         """
         批量句子纠错
         :param sentences: 句子文本列表
-        :param kwargs: 其他参数
-        :return: list of {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param kwargs: 其他参数，支持 return_format
+        :return: list of {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
         return [self.correct(s, **kwargs) for s in sentences]

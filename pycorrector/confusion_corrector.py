@@ -9,6 +9,8 @@ from typing import List
 
 from loguru import logger
 
+from pycorrector.utils.error_utils import legacy_to_standard
+
 
 class ConfusionCorrector:
     def __init__(self, custom_confusion_path_or_dict=''):
@@ -55,11 +57,14 @@ class ConfusionCorrector:
             logger.warning('file not found.%s' % path)
         return confusion
 
-    def correct(self, sentence: str):
+    def correct(self, sentence: str, return_format: str = 'legacy'):
         """
         基于混淆集纠错
         :param sentence: str, 待纠错的文本
-        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
+            - legacy 格式: errors 为 [(error_word, correct_word, position), ...]
+            - standard 格式: errors 为 [{'type': 'replace'/'insert'/'delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         """
         corrected_sentence = list(sentence)
         details = []
@@ -68,12 +73,20 @@ class ConfusionCorrector:
             corrected_sentence[start_index:end_index + 1] = list(truth)
             details.append((err, truth, start_index))
 
-        return {'source': sentence, 'target': ''.join(corrected_sentence), 'errors': details}
+        # 根据 return_format 转换错误格式
+        if return_format == 'standard':
+            standard_errors = legacy_to_standard(details, sentence)
+            errors = [e.to_dict() for e in standard_errors]
+        else:
+            errors = details
 
-    def correct_batch(self, sentences: List[str]):
+        return {'source': sentence, 'target': ''.join(corrected_sentence), 'errors': errors}
+
+    def correct_batch(self, sentences: List[str], return_format: str = 'legacy'):
         """
         批量句子纠错
         :param sentences: 句子文本列表
-        :return: list of {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 返回格式，'legacy' 或 'standard'
+        :return: list of {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
-        return [self.correct(s) for s in sentences]
+        return [self.correct(s, return_format=return_format) for s in sentences]
