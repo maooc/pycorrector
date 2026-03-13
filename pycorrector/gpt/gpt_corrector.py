@@ -42,6 +42,7 @@ class GptCorrector(GptModel):
             prompt_template_name: str = '',
             prefix_prompt: str = None,
             system_prompt: str = None,
+            return_format: str = 'legacy',
             **kwargs
     ):
         """
@@ -52,8 +53,11 @@ class GptCorrector(GptModel):
         :param prompt_template_name: str, prompt template name
         :param prefix_prompt: str, prefix of prompt
         :param system_prompt: str, system prompt
+        :param return_format: str, 'legacy' or 'standard'
+            'legacy': return errors as [(error_word, correct_word, position), ...]
+            'standard': return errors as [{'type': 'replace/insert/delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         :param kwargs: dict, other params
-        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
         input_sents = []
         sent_map = []
@@ -87,12 +91,12 @@ class GptCorrector(GptModel):
         new_corrected_sentences = []
         corrected_details = []
         for idx, corrected_sent in enumerate(corrected_sentences):
-            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx])
+            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx], return_format=return_format)
             new_corrected_sentences.append(new_corrected_sent)
             corrected_details.append(sub_details)
         return [{'source': s, 'target': c, 'errors': e} for s, c, e in
                 zip(sentences, new_corrected_sentences, corrected_details)]
 
-    def correct(self, sentence: str, **kwargs):
+    def correct(self, sentence: str, return_format: str = 'legacy', **kwargs):
         """Correct a sentence with gpt csc model"""
-        return self.correct_batch([sentence], **kwargs)[0]
+        return self.correct_batch([sentence], return_format=return_format, **kwargs)[0]

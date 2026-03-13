@@ -262,6 +262,7 @@ class Corrector(Detector):
             include_symbol: bool = True,
             num_fragment: int = 1,
             threshold: float = 57.0,
+            return_format: str = 'legacy',
             **kwargs
     ):
         """
@@ -275,11 +276,14 @@ class Corrector(Detector):
         :param include_symbol: bool, 是否包含标点符号
         :param num_fragment: 纠错候选集分段数, 1 / (num_fragment + 1)
         :param threshold: 语言模型纠错ppl阈值
+        :param return_format: str, 'legacy' or 'standard'
+            'legacy': return errors as [(error_word, correct_word, position), ...]
+            'standard': return errors as [{'type': 'replace/insert/delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
         :param kwargs: ...
-        :return: {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :return: {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
         corrected_sentence = ''
-        details = []
+        legacy_details = []
         self.check_corrector_initialized()
         # 按标点符号切分短句
         short_sents = split_text_into_sentences_by_symbol(sentence, include_symbol=include_symbol)
@@ -312,16 +316,32 @@ class Corrector(Detector):
                 # output
                 if corrected_item != cur_item:
                     sent = before_sent + corrected_item + after_sent
-                    details.append((cur_item, corrected_item, begin_idx))
+                    legacy_details.append((cur_item, corrected_item, begin_idx))
             corrected_sentence += sent
-        details = sorted(details, key=operator.itemgetter(2))
-        return {'source': sentence, 'target': corrected_sentence, 'errors': details}
+        legacy_details = sorted(legacy_details, key=operator.itemgetter(2))
+        
+        if return_format == 'standard':
+            # Convert legacy details to standard format
+            standard_details = []
+            for wrong, correct, start in legacy_details:
+                end = start + len(wrong)
+                standard_details.append({
+                    'type': 'replace',
+                    'start': start,
+                    'end': end,
+                    'wrong': wrong,
+                    'correct': correct
+                })
+            return {'source': sentence, 'target': corrected_sentence, 'errors': standard_details}
+        else:
+            return {'source': sentence, 'target': corrected_sentence, 'errors': legacy_details}
 
-    def correct_batch(self, sentences: List[str], **kwargs):
+    def correct_batch(self, sentences: List[str], return_format: str = 'legacy', **kwargs):
         """
         批量句子纠错
         :param sentences: 句子文本列表
+        :param return_format: str, 'legacy' or 'standard'
         :param kwargs: 其他参数
-        :return: list of {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :return: list of {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
-        return [self.correct(s, **kwargs) for s in sentences]
+        return [self.correct(s, return_format=return_format, **kwargs) for s in sentences]
