@@ -55,25 +55,43 @@ class ConfusionCorrector:
             logger.warning('file not found.%s' % path)
         return confusion
 
-    def correct(self, sentence: str):
+    def correct(self, sentence: str, return_format: str = 'legacy'):
         """
         基于混淆集纠错
         :param sentence: str, 待纠错的文本
-        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 'legacy' or 'standard'
+            'legacy': return errors as [(error_word, correct_word, position), ...]
+            'standard': return errors as [{'type': 'replace/insert/delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
+        :return: dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
         corrected_sentence = list(sentence)
-        details = []
+        legacy_details = []
         for end_index, (idx, err, truth) in self.automaton.iter(sentence):
             start_index = end_index - len(err) + 1
             corrected_sentence[start_index:end_index + 1] = list(truth)
-            details.append((err, truth, start_index))
+            legacy_details.append((err, truth, start_index))
 
-        return {'source': sentence, 'target': ''.join(corrected_sentence), 'errors': details}
+        if return_format == 'standard':
+            # Convert legacy details to standard format
+            standard_details = []
+            for wrong, correct, start in legacy_details:
+                end = start + len(wrong)
+                standard_details.append({
+                    'type': 'replace',
+                    'start': start,
+                    'end': end,
+                    'wrong': wrong,
+                    'correct': correct
+                })
+            return {'source': sentence, 'target': ''.join(corrected_sentence), 'errors': standard_details}
+        else:
+            return {'source': sentence, 'target': ''.join(corrected_sentence), 'errors': legacy_details}
 
-    def correct_batch(self, sentences: List[str]):
+    def correct_batch(self, sentences: List[str], return_format: str = 'legacy'):
         """
         批量句子纠错
         :param sentences: 句子文本列表
-        :return: list of {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 'legacy' or 'standard'
+        :return: list of {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
-        return [self.correct(s) for s in sentences]
+        return [self.correct(s, return_format=return_format) for s in sentences]

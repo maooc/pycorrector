@@ -70,7 +70,8 @@ class MacBertCorrector:
             max_length: int = 128,
             batch_size: int = 32,
             threshold: float = 0.7,
-            silent: bool = True
+            silent: bool = True,
+            return_format: str = 'legacy'
     ):
         """
         Correct sentences with macbert4csc model
@@ -81,7 +82,10 @@ class MacBertCorrector:
             阈值越大（如 0.9），模型对预测的置信度要求越高，只有当模型非常确信某个字需要被纠正时才会执行替换，这会减少误纠正但可能会漏掉一些实际错误;
             阈值越小（如 0.5），模型对预测的置信度要求越低，更容易对文本进行修改，可能会纠正更多错误但也可能引入不必要的修改
         :param silent: bool, silent or not
-        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [(error_word, correct_word, position), ...]}
+        :param return_format: str, 'legacy' or 'standard'
+            'legacy': return errors as [(error_word, correct_word, position), ...]
+            'standard': return errors as [{'type': 'replace/insert/delete', 'start': int, 'end': int, 'wrong': str, 'correct': str}, ...]
+        :return: list of dict, {'source': 'src', 'target': 'trg', 'errors': [...]}
         """
         input_sents = []
         sent_map = []
@@ -111,12 +115,12 @@ class MacBertCorrector:
         new_corrected_sentences = []
         corrected_details = []
         for idx, corrected_sent in enumerate(corrected_sentences):
-            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx])
+            new_corrected_sent, sub_details = get_errors(corrected_sent, sentences[idx], return_format=return_format)
             new_corrected_sentences.append(new_corrected_sent)
             corrected_details.append(sub_details)
         return [{'source': s, 'target': c, 'errors': e} for s, c, e in
                 zip(sentences, new_corrected_sentences, corrected_details)]
 
-    def correct(self, sentence: str, **kwargs):
+    def correct(self, sentence: str, return_format: str = 'legacy', **kwargs):
         """Correct a sentence with macbert4csc model"""
-        return self.correct_batch([sentence], **kwargs)[0]
+        return self.correct_batch([sentence], return_format=return_format, **kwargs)[0]
